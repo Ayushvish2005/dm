@@ -5,18 +5,59 @@ import pickle
 import os
 from sklearn.utils.validation import check_is_fitted
 
-st.set_page_config(page_title="Autism Prediction", layout="centered")
+# ---------- Page Config ----------
+st.set_page_config(
+    page_title="Autism Prediction System",
+    layout="wide",
+)
 
-st.title("Autism Prediction System")
-st.write("Provide the individual's information below and click Predict to estimate the probability of Autism Spectrum Disorder.")
+# ---------- Custom CSS ----------
+st.markdown("""
+<style>
+/* Center the main content */
+.block-container {
+    max-width: 900px;
+    margin: auto;
+}
+
+/* Card styling */
+.card {
+    background: #ffffff;
+    padding: 25px 30px;
+    border-radius: 12px;
+    box-shadow: 0px 3px 15px rgba(0, 0, 0, 0.12);
+    margin-bottom: 25px;
+}
+
+.big-title {
+    text-align: center;
+    font-size: 36px;
+    font-weight: 800;
+    color: #4f46e5;
+    margin-bottom: 10px;
+}
+
+.sub-title {
+    text-align: center;
+    font-size: 18px;
+    color: #555;
+    margin-bottom: 25px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ---------- Title Section ----------
+st.markdown("<div class='big-title'>Autism Prediction System</div>", unsafe_allow_html=True)
+st.markdown("<div class='sub-title'>Enter information below to estimate Autism probability</div>", unsafe_allow_html=True)
 
 MODEL_PATH = "best_model.pkl"
 ENCODERS_PATH = "encoders.pkl"
 
-# Load model and encoders
+# Load model + encoders
 model = None
 encoders = None
 
+# ----- Model Loading -----
 if os.path.exists(MODEL_PATH):
     try:
         with open(MODEL_PATH, "rb") as f:
@@ -24,7 +65,7 @@ if os.path.exists(MODEL_PATH):
     except Exception as e:
         st.error(f"Failed to load model: {e}")
 else:
-    st.warning(f"Model file not found at {MODEL_PATH}. You can upload one below.")
+    st.warning(f"Model file not found at: {MODEL_PATH}")
 
 if os.path.exists(ENCODERS_PATH):
     try:
@@ -33,186 +74,117 @@ if os.path.exists(ENCODERS_PATH):
     except Exception as e:
         st.error(f"Failed to load encoders: {e}")
 else:
-    st.info(f"Encoders file not found at {ENCODERS_PATH}. You can upload one below.")
+    st.info(f"Encoders file not found at: {ENCODERS_PATH}")
 
-# Allow user to upload model / encoders through UI if missing
-st.sidebar.header("Optional: Upload model or encoders")
-uploaded_model = st.sidebar.file_uploader("Upload best_model.pkl", type=["pkl"], help="Upload a pickle file containing the trained model")
-uploaded_encoders = st.sidebar.file_uploader("Upload encoders.pkl", type=["pkl"], help="Upload a pickle file containing the saved LabelEncoders dict")
+# ----- Upload Section -----
+st.sidebar.header("Upload Model / Encoders")
 
-if uploaded_model is not None:
+uploaded_model = st.sidebar.file_uploader("Upload best_model.pkl", type=["pkl"])
+uploaded_encoders = st.sidebar.file_uploader("Upload encoders.pkl", type=["pkl"])
+
+if uploaded_model:
     try:
         model = pickle.load(uploaded_model)
-        # warn if the uploaded model appears unfitted
-        try:
-            def _is_fitted(est):
-                try:
-                    # If pipeline, check final estimator
-                    if hasattr(est, "named_steps") and len(est.named_steps) > 0:
-                        last = list(est.named_steps.values())[-1]
-                        check_is_fitted(last)
-                    else:
-                        check_is_fitted(est)
-                    return True
-                except Exception:
-                    return False
+        st.sidebar.success("Model loaded")
+    except:
+        st.sidebar.error("Invalid model file!")
 
-            if not _is_fitted(model):
-                st.sidebar.warning("Uploaded model appears unfitted — predictions will fail. Upload a fitted estimator (trained) or run the training notebook.")
-            else:
-                st.sidebar.success("Model uploaded and loaded (fitted)")
-        except Exception:
-            st.sidebar.info("Model uploaded and loaded (could not determine fitted status)")
-    except Exception as e:
-        st.sidebar.error(f"Failed to load uploaded model: {e}")
-
-if uploaded_encoders is not None:
+if uploaded_encoders:
     try:
         encoders = pickle.load(uploaded_encoders)
-        st.sidebar.success("Encoders uploaded and loaded")
-    except Exception as e:
-        st.sidebar.error(f"Failed to load uploaded encoders: {e}")
+        st.sidebar.success("Encoders loaded")
+    except:
+        st.sidebar.error("Invalid encoders file!")
 
-# Define input defaults and options (inferred from notebook)
-# Categorical columns that were label encoded in the notebook
-categorical_columns = [
-    'A1_Score', 'A2_Score', 'A3_Score', 'A4_Score', 'A5_Score', 'A6_Score',
-    'A7_Score', 'A8_Score', 'A9_Score', 'A10_Score', 'gender', 'ethnicity',
-    'jaundice', 'austim', 'contry_of_res', 'used_app_before', 'relation'
-]
+# ---------- Input Form (Inside Card) ----------
+st.markdown("<div class='card'>", unsafe_allow_html=True)
+st.header("🧾 Input Features")
 
-# Build the UI inputs
-st.header("Input features")
 with st.form("input_form"):
-    age = st.number_input("Age", min_value=1, max_value=120, value=10)
-    result = st.number_input("Result", value=0.0)
+    col1, col2 = st.columns(2)
 
+    with col1:
+        age = st.number_input("Age", min_value=1, max_value=120, value=10)
+        result = st.number_input("Result", value=0.0)
+        gender = st.selectbox("Gender", ["Male", "Female", "Other"])
+        ethnicity = st.text_input("Ethnicity", "Others")
+        contry_of_res = st.text_input("Country of Residence", "India")
+
+    with col2:
+        jaundice = st.selectbox("Jaundice", ["Yes", "No"])
+        austim = st.selectbox("Austim", ["Yes", "No"])
+        used_app_before = st.selectbox("Used App Before", ["Yes", "No"])
+        relation = st.text_input("Relation", "Self")
+
+    st.subheader("📊 A1–A10 Scores")
+    cols = st.columns(5)
     scores = {}
+
     for i in range(1, 11):
-        scores[f"A{i}_Score"] = st.selectbox(f"A{i}_Score", options=[0,1,2,3,4], index=0)
+        col = cols[(i - 1) % 5]
+        scores[f"A{i}_Score"] = col.selectbox(f"A{i}", [0,1,2,3,4], index=0)
 
-    gender = st.selectbox("Gender", options=["Male", "Female", "Other"], index=0)
-    ethnicity = st.text_input("Ethnicity", value="Others")
-    jaundice = st.selectbox("Jaundice", options=["Yes", "No"], index=1)
-    austim = st.selectbox("Austim", options=["Yes", "No"], index=1)
-    contry_of_res = st.text_input("Country of Residence", value="India")
-    used_app_before = st.selectbox("Used App Before", options=["Yes", "No"], index=1)
-    relation = st.text_input("Relation", value="Self")
+    submitted = st.form_submit_button("🔍 Predict", use_container_width=True)
 
-    submitted = st.form_submit_button("Predict")
+st.markdown("</div>", unsafe_allow_html=True)
 
+# ---------- Prediction ----------
 if submitted:
     if model is None:
-        st.error("No model available. Please provide `best_model.pkl` in the project root or run the training notebook to produce it.")
+        st.error("❌ No model available. Upload or train one first.")
     else:
-        # Build feature vector following notebook order
         feature_names = [
             'age', 'result',
-            'A1_Score', 'A2_Score', 'A3_Score', 'A4_Score', 'A5_Score', 'A6_Score',
-            'A7_Score', 'A8_Score', 'A9_Score', 'A10_Score', 'gender', 'ethnicity',
-            'jaundice', 'austim', 'contry_of_res', 'used_app_before', 'relation'
+            'A1_Score','A2_Score','A3_Score','A4_Score','A5_Score',
+            'A6_Score','A7_Score','A8_Score','A9_Score','A10_Score',
+            'gender', 'ethnicity', 'jaundice', 'austim',
+            'contry_of_res', 'used_app_before', 'relation'
         ]
 
-        row = []
-        row.append(int(age))
-        row.append(float(result))
-        for i in range(1, 11):
-            row.append(int(scores[f"A{i}_Score"]))
+        row = [age, result]
 
-        # Helper to apply encoder if available
+        for i in range(1, 11):
+            row.append(scores[f"A{i}_Score"])
+
         def encode_col(col_name, value):
             if encoders and col_name in encoders:
                 le = encoders[col_name]
                 try:
                     return int(le.transform([value])[0])
-                except Exception:
-                    # If unseen label, try adding to classes (not persisted)
-                    classes = list(le.classes_) + [value]
-                    le.classes_ = np.array(classes, dtype=object)
+                except:
+                    le.classes_ = np.append(le.classes_, value)
                     return int(le.transform([value])[0])
-            # fallback: map common yes/no
-            if isinstance(value, str):
-                v = value.lower()
-                if v in ["yes", "y"]:
-                    return 1
-                if v in ["no", "n"]:
-                    return 0
-            # last resort: numeric cast
-            try:
-                return int(value)
-            except Exception:
-                return 0
+            if str(value).lower() in ["yes", "y"]: return 1
+            if str(value).lower() in ["no", "n"]: return 0
+            return value
 
-        row.append(encode_col('gender', gender))
-        row.append(encode_col('ethnicity', ethnicity))
-        row.append(encode_col('jaundice', jaundice))
-        row.append(encode_col('austim', austim))
-        row.append(encode_col('contry_of_res', contry_of_res))
-        row.append(encode_col('used_app_before', used_app_before))
-        row.append(encode_col('relation', relation))
+        row.extend([
+            encode_col('gender', gender),
+            encode_col('ethnicity', ethnicity),
+            encode_col('jaundice', jaundice),
+            encode_col('austim', austim),
+            encode_col('contry_of_res', contry_of_res),
+            encode_col('used_app_before', used_app_before),
+            encode_col('relation', relation),
+        ])
 
         X_input = pd.DataFrame([row], columns=feature_names)
 
         try:
-            # If the estimator stores the feature names it was trained on, align columns to that order
-            def _get_feature_names_in(est):
-                # Try direct attribute
-                if hasattr(est, "feature_names_in_"):
-                    return list(getattr(est, "feature_names_in_"))
-                # If estimator is a Pipeline, try its final estimator
-                try:
-                    # sklearn Pipeline has named_steps; retrieve last step
-                    if hasattr(est, "named_steps") and len(est.named_steps) > 0:
-                        last = list(est.named_steps.values())[-1]
-                        if hasattr(last, "feature_names_in_"):
-                            return list(getattr(last, "feature_names_in_"))
-                except Exception:
-                    pass
-                return None
-
-            expected = _get_feature_names_in(model)
-            # Ensure the model is fitted before attempting prediction
-            def _is_fitted(est):
-                try:
-                    if hasattr(est, "named_steps") and len(est.named_steps) > 0:
-                        last = list(est.named_steps.values())[-1]
-                        check_is_fitted(last)
-                    else:
-                        check_is_fitted(est)
-                    return True
-                except Exception:
-                    return False
-
-            if not _is_fitted(model):
-                st.error("The loaded model is not fitted. Please upload or provide a fitted model (trained estimator). The notebook now saves the fitted `best_model` if training ran successfully.")
-                raise ValueError("Model not fitted")
-            if expected is not None:
-                expected_set = set(expected)
-                input_set = set(X_input.columns.tolist())
-                missing = list(expected_set - input_set)
-                extra = list(input_set - expected_set)
-                if missing:
-                    st.error("Model expects different feature names/order than provided.")
-                    st.write("Expected features (from the trained model):")
-                    st.write(expected)
-                    st.write("Missing from your input:")
-                    st.write(missing)
-                    st.write("Extra columns in your input:")
-                    st.write(extra)
-                    raise ValueError("Feature names mismatch: missing features for prediction.")
-                # reorder columns to the order expected by the model
-                X_input = X_input[expected]
-
-            pred = model.predict(X_input)
+            pred = model.predict(X_input)[0]
             proba = None
             if hasattr(model, "predict_proba"):
-                proba = model.predict_proba(X_input)[0].max()
+                proba = float(model.predict_proba(X_input)[0].max())
 
-            label = int(pred[0])
-            if label == 1:
-                st.success(f"Predicted: Autistic (label=1) — probability: {proba:.2f}" if proba is not None else "Predicted: Autistic (label=1)")
+            st.markdown("<div class='card'>", unsafe_allow_html=True)
+
+            if pred == 1:
+                st.success(f"🧠 Predicted: **Autistic**  \n📈 Probability: **{proba:.2f}**")
             else:
-                st.success(f"Predicted: Not Autistic (label=0) — probability: {proba:.2f}" if proba is not None else "Predicted: Not Autistic (label=0)")
+                st.success(f"🙂 Predicted: **Not Autistic**  \n📉 Probability: **{proba:.2f}**")
+
+            st.markdown("</div>", unsafe_allow_html=True)
 
         except Exception as e:
             st.error(f"Prediction failed: {e}")
+
